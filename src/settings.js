@@ -7,6 +7,7 @@ export class SettingsManager {
       ...QUALITY_PRESETS.high,
       invertPitch: true, // Standard flight control: W = nose down, S = nose up
       audioEnabled: true,
+      tiltEnabled: false,
     };
     this.listeners = new Set();
   }
@@ -87,7 +88,7 @@ export class SettingsManager {
     });
 
     // Flight & Audio switches
-    for (const key of ['invertPitch', 'audioEnabled', 'letterbox']) {
+    for (const key of ['invertPitch', 'audioEnabled', 'letterbox', 'tiltEnabled']) {
       const el = document.getElementById(`opt-${key}`);
       if (!el) continue;
       el.checked = Boolean(this.state[key]);
@@ -104,7 +105,7 @@ export class SettingsManager {
       btn.classList.toggle('active', btn.dataset.preset === this.preset);
     });
 
-    for (const key of ['invertPitch', 'audioEnabled', 'letterbox']) {
+    for (const key of ['invertPitch', 'audioEnabled', 'letterbox', 'tiltEnabled']) {
       const el = document.getElementById(`opt-${key}`);
       if (el) el.checked = Boolean(this.state[key]);
     }

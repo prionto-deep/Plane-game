@@ -35,9 +35,6 @@ class StratosGame {
     this.initRenderer();
     if (!this.renderer) return;
 
-    this.initScene();
-    this.bindUI();
-
     this.accumulator = 0;
     this.lastFrameTime = performance.now();
     this.elapsedSec = 0;
@@ -48,16 +45,53 @@ class StratosGame {
     this.fpsFrames = 0;
     this.hitFlash = 0;
     this._lastWaveAnnounced = '';
-
-    this.settings.onChange((state) => this.applySettings(state));
-    this.applySettings(this.settings.state);
-
+    this.renderScale = 1;
+    this.adaptiveSamples = [];
     window.addEventListener('resize', () => this.handleResize());
-    this.handleResize();
+    this.bindUI();
+    requestAnimationFrame(() => requestAnimationFrame(() => this.initialize()));
+  }
 
-    this.updateScreens();
-    this.animate = this.animate.bind(this);
-    requestAnimationFrame(this.animate);
+  setLoading(progress, status) {
+    const bar = document.getElementById('loading-progress');
+    const label = document.getElementById('loading-status');
+    if (bar) bar.style.width = `${progress}%`;
+    if (label) label.textContent = status;
+  }
+
+  async initialize() {
+    try {
+      this.setLoading(18, 'Building city and world…');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      this.initScene();
+
+      const coarse = matchMedia('(pointer: coarse)').matches;
+      if (coarse) {
+        const memory = navigator.deviceMemory || 4;
+        this.settings.setPreset(memory <= 4 ? 'low' : 'medium');
+      }
+      this.setLoading(72, 'Compiling shaders…');
+      if (typeof this.renderer.compileAsync === 'function') {
+        await this.renderer.compileAsync(this.scene, this.camera);
+      } else {
+        this.renderer.compile(this.scene, this.camera);
+      }
+
+      this.settings.onChange((state) => this.applySettings(state));
+      this.applySettings(this.settings.state);
+      this.handleResize();
+      this.updateScreens();
+      this.setLoading(100, 'Ready');
+      const loading = document.getElementById('loading-screen');
+      if (loading) {
+        loading.classList.add('done');
+        loading.setAttribute('aria-hidden', 'true');
+      }
+      this.animate = this.animate.bind(this);
+      requestAnimationFrame(this.animate);
+    } catch (err) {
+      this.showFatalError(`Initialization failed: ${err?.message || err}`);
+    }
   }
 
   initRenderer() {
@@ -88,6 +122,7 @@ class StratosGame {
 
   showFatalError(msg) {
     document.getElementById('error-message').textContent = msg;
+    document.getElementById('loading-screen')?.classList.add('done');
     this.setOnlyScreen('error');
   }
 
@@ -147,10 +182,9 @@ class StratosGame {
   }
 
   applySettings(state) {
-    const cap = state.pixelRatioCap || 1.5;
-    const pr = Math.min(window.devicePixelRatio || 1, cap);
-    this.renderer.setPixelRatio(pr);
-    this.ocean.setSize(window.innerWidth * pr, window.innerHeight * pr);
+    this.input.setTiltEnabled(Boolean(state.tiltEnabled));
+    this.renderScale = Math.max(0.55, Math.min(1, this.renderScale || 1));
+    this.updateRenderResolution();
     this.sound.setEnabled(state.audioEnabled);
 
     this.terrain.setTerrainEnabled(state.terrain);
@@ -164,14 +198,22 @@ class StratosGame {
     });
   }
 
+  updateRenderResolution() {
+    if (!this.renderer || !this.ocean) return;
+    const cap = this.settings.state.pixelRatioCap || 1.5;
+    const pr = Math.min(window.devicePixelRatio || 1, cap) * this.renderScale;
+    this.renderer.setPixelRatio(pr);
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.ocean.setSize(window.innerWidth * pr, window.innerHeight * pr);
+  }
+
   handleResize() {
+    if (!this.renderer || !this.camera) return;
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const pr = this.renderer.getPixelRatio();
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(w, h, false);
-    this.ocean.setSize(w * pr, h * pr);
+    this.updateRenderResolution();
     this.hud.resize(w, h);
   }
 
@@ -353,6 +395,14 @@ class StratosGame {
       const fps = Math.round(this.fpsFrames / this.fpsAccum);
       const chip = document.getElementById('fps-chip');
       if (chip) chip.textContent = `${fps} FPS`;
+      if (fps < 32 && this.renderScale > 0.55) {
+        this.renderScale = Math.max(0.55, this.renderScale - 0.12);
+        this.updateRenderResolution();
+        this.showToast(`AUTO RESOLUTION ${Math.round(this.renderScale * 100)}%`, 1.5);
+      } else if (fps >= 58 && this.renderScale < 1) {
+        this.renderScale = Math.min(1, this.renderScale + 0.025);
+        this.updateRenderResolution();
+      }
       this.fpsAccum = 0;
       this.fpsFrames = 0;
     }

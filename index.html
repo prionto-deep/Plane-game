@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <title>STRATOS — 3D Fighter Jet Combat</title>
   <link rel="stylesheet" href="./css/styles.css" />
   <script type="importmap">
@@ -15,8 +17,25 @@
 </head>
 <body>
   <div id="game-root">
+    <div id="loading-screen">
+      <div class="loading-title">STRATOS</div>
+      <div class="loading-track"><div id="loading-progress"></div></div>
+      <div id="loading-status">Initializing renderer…</div>
+    </div>
     <canvas id="webgl-canvas"></canvas>
     <canvas id="hud-canvas"></canvas>
+
+    <div id="touch-controls" class="touch-control" aria-label="Touch flight controls">
+      <div id="touch-stick" class="touch-control">
+        <div id="touch-stick-knob"></div>
+      </div>
+      <div id="touch-right">
+        <div id="touch-throttle" class="touch-control"><span>THR</span></div>
+        <button id="touch-cannon" class="touch-action touch-control" type="button">CANNON</button>
+        <button id="touch-missile" class="touch-action touch-control" type="button">MISSILE</button>
+        <button id="touch-flare" class="touch-action touch-control" type="button">FLARE</button>
+      </div>
+    </div>
 
     <!-- Optional 2.39:1 cinematic letterbox bars -->
     <div id="letterbox-top" class="letterbox-bar hidden"></div>
@@ -164,6 +183,10 @@
             <label class="toggle-row">
               <span>2.39:1 Letterbox Bars</span>
               <input type="checkbox" id="opt-letterbox" />
+            </label>
+            <label class="toggle-row">
+              <span>Tilt Steering (Calibrate at Neutral)</span>
+              <input type="checkbox" id="opt-tiltEnabled" />
             </label>
           </div>
         </div>

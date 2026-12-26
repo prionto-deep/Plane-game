@@ -82,12 +82,20 @@ export class FlightPhysics {
     this.flightTime += dt;
     this._prevVel.copy(this.velocity);
 
-    // Throttle control (Shift up, Z down)
-    this.throttle = clamp(
-      this.throttle + input.throttleDelta * FLIGHT.throttleRate * dt,
-      FLIGHT.minThrottle,
-      FLIGHT.maxThrottle
-    );
+    // Throttle control (keyboard rate control or direct mobile slider)
+    if (Number.isFinite(input.throttleTarget)) {
+      this.throttle = THREE.MathUtils.lerp(
+        this.throttle,
+        clamp(input.throttleTarget, FLIGHT.minThrottle, FLIGHT.maxThrottle),
+        clamp(dt * 3.5, 0, 1)
+      );
+    } else {
+      this.throttle = clamp(
+        this.throttle + input.throttleDelta * FLIGHT.throttleRate * dt,
+        FLIGHT.minThrottle,
+        FLIGHT.maxThrottle
+      );
+    }
 
     const abRange = 1.0 - FLIGHT.afterburnerThreshold;
     const afterburnerFactor = clamp((this.throttle - FLIGHT.afterburnerThreshold) / abRange, 0, 1);
