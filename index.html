@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STRATOS — 3D Fighter Jet Combat</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="webgl-canvas"></canvas>
+    <canvas id="hud-canvas"></canvas>
+
+    <!-- Optional 2.39:1 cinematic letterbox bars -->
+    <div id="letterbox-top" class="letterbox-bar hidden"></div>
+    <div id="letterbox-bottom" class="letterbox-bar hidden"></div>
+
+    <!-- Subtle top-right quick status & buttons during flight -->
+    <div id="top-bar" class="hidden">
+      <div class="top-chip" id="phase-badge">PHASE 3 · COMBAT &amp; WORLD</div>
+      <div class="top-chip" id="wave-chip">WAVE 1/3 · 3 HOSTILES</div>
+      <div class="top-chip" id="fps-chip">60 FPS</div>
+      <div class="top-chip" id="camera-chip">CHASE</div>
+      <button class="top-btn" id="btn-mute" type="button" title="Toggle Audio (M)">SFX ON</button>
+      <button class="top-btn" id="btn-open-settings" type="button" title="Graphics & Controls">SETTINGS</button>
+      <button class="top-btn" id="btn-pause" type="button" title="Pause (Esc / P)">PAUSE</button>
+    </div>
+
+    <!-- Compact collapsible control strip at bottom during flight -->
+    <div id="controls-strip" class="hidden">
+      <span><kbd>W</kbd>/<kbd>S</kbd> Pitch</span>
+      <span><kbd>A</kbd>/<kbd>D</kbd> Roll</span>
+      <span><kbd>Q</kbd>/<kbd>E</kbd> Yaw</span>
+      <span><kbd>Shift</kbd>/<kbd>Z</kbd> Throttle</span>
+      <span><kbd>Space</kbd> Cannon</span>
+      <span><kbd>F</kbd> Missile</span>
+      <span><kbd>X</kbd> Flare</span>
+      <span><kbd>C</kbd> Camera</span>
+      <span><kbd>Esc</kbd> Pause</span>
+    </div>
+
+    <!-- Transient center notifications (camera switch, phase notices, warnings) -->
+    <div id="toast-banner" class="hidden"></div>
+
+    <!-- Critical warning flash overlay -->
+    <div id="damage-vignette"></div>
+
+    <!-- Start Screen -->
+    <div id="screen-start" class="overlay-screen">
+      <div class="screen-panel start-panel">
+        <div class="eyebrow">WEBGL2 · THREE.JS 0.170.0 · PROCEDURAL ENGINE</div>
+        <h1 class="game-title">STRATOS</h1>
+        <p class="subtitle">
+          Golden-hour air superiority combat. Canyon terrain, 30-wave Gerstner ocean with SSR,
+          PBR fighter jet, GPU fire &amp; smoke particles, missiles, flares, and escalating enemy waves.
+        </p>
+
+        <div class="start-actions">
+          <button id="btn-start" class="primary-btn" type="button">LAUNCH SORTIE</button>
+          <button id="btn-start-settings" class="secondary-btn" type="button">GRAPHICS &amp; CONTROLS</button>
+        </div>
+
+        <div class="key-grid">
+          <div><kbd>W</kbd> / <kbd>S</kbd><span>Pitch (Nose Down / Up)</span></div>
+          <div><kbd>A</kbd> / <kbd>D</kbd><span>Roll Left / Right</span></div>
+          <div><kbd>Q</kbd> / <kbd>E</kbd><span>Yaw Left / Right</span></div>
+          <div><kbd>Shift</kbd> / <kbd>Z</kbd><span>Throttle Up / Down (AB &gt;85%)</span></div>
+          <div><kbd>Space</kbd><span>25mm Autocannon</span></div>
+          <div><kbd>F</kbd><span>Heat-Seeking Missile</span></div>
+          <div><kbd>X</kbd><span>Countermeasure Flares</span></div>
+          <div><kbd>C</kbd><span>Chase / Cockpit Camera</span></div>
+        </div>
+
+        <div class="preset-row-inline">
+          <span>Quality:</span>
+          <button type="button" class="pill-btn" data-preset="low">LOW</button>
+          <button type="button" class="pill-btn" data-preset="medium">MEDIUM</button>
+          <button type="button" class="pill-btn active" data-preset="high">HIGH</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Screen -->
+    <div id="screen-pause" class="overlay-screen hidden">
+      <div class="screen-panel modal-panel">
+        <div class="eyebrow">SORTIE PAUSED</div>
+        <h2>FLIGHT SUSPENDED</h2>
+        <div class="pause-stats" id="pause-stats"></div>
+        <div class="modal-actions">
+          <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+          <button id="btn-pause-settings" class="secondary-btn" type="button">SETTINGS</button>
+          <button id="btn-restart-pause" class="secondary-btn" type="button">RESTART</button>
+          <button id="btn-quit" class="ghost-btn" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="screen-gameover" class="overlay-screen hidden">
+      <div class="screen-panel modal-panel danger-panel">
+        <div class="eyebrow danger-text">AIRCRAFT LOST</div>
+        <h2 id="gameover-title">TERRAIN IMPACT</h2>
+        <p id="gameover-reason" class="modal-copy">The airframe collided with the surface.</p>
+        <div class="pause-stats" id="gameover-stats"></div>
+        <div class="modal-actions">
+          <button id="btn-retry" class="primary-btn" type="button">RELAUNCH</button>
+          <button id="btn-gameover-menu" class="ghost-btn" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Win Screen (wired for Phase 3 waves, accessible as complete screen) -->
+    <div id="screen-win" class="overlay-screen hidden">
+      <div class="screen-panel modal-panel success-panel">
+        <div class="eyebrow success-text">AIRSPACE SECURED</div>
+        <h2>MISSION COMPLETE</h2>
+        <p id="win-reason" class="modal-copy">All hostile waves neutralized.</p>
+        <div class="pause-stats" id="win-stats"></div>
+        <div class="modal-actions">
+          <button id="btn-win-replay" class="primary-btn" type="button">FLY AGAIN</button>
+          <button id="btn-win-menu" class="ghost-btn" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Graphics & Controls Settings Drawer -->
+    <div id="screen-settings" class="overlay-screen hidden">
+      <div class="screen-panel settings-panel">
+        <div class="settings-header">
+          <div>
+            <div class="eyebrow">GRAPHICS &amp; CONTROLS</div>
+            <h2>SYSTEM SETTINGS</h2>
+          </div>
+          <button id="btn-close-settings" class="icon-close-btn" type="button" aria-label="Close">✕</button>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-label">Quality Preset</div>
+          <div class="preset-group">
+            <button type="button" class="pill-btn" data-preset="low">LOW</button>
+            <button type="button" class="pill-btn" data-preset="medium">MEDIUM</button>
+            <button type="button" class="pill-btn" data-preset="high">HIGH</button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-label">Flight &amp; Audio</div>
+          <div class="toggle-grid">
+            <label class="toggle-row">
+              <span>Invert Pitch (W = Nose Down)</span>
+              <input type="checkbox" id="opt-invertPitch" />
+            </label>
+            <label class="toggle-row">
+              <span>Procedural Audio (SFX)</span>
+              <input type="checkbox" id="opt-audioEnabled" />
+            </label>
+            <label class="toggle-row">
+              <span>2.39:1 Letterbox Bars</span>
+              <input type="checkbox" id="opt-letterbox" />
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-label">Graphics Effects (Phase Tag Shows Activation)</div>
+          <div class="toggle-grid" id="effect-toggles"></div>
+        </div>
+
+        <div class="settings-footer">
+          <span class="hint-text">Target: 60 FPS @ 1080p. Effects tagged P2–P5 activate in upcoming phases.</span>
+          <button id="btn-settings-done" class="primary-btn small-btn" type="button">DONE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fatal WebGL2 fallback error -->
+    <div id="screen-error" class="overlay-screen hidden">
+      <div class="screen-panel modal-panel danger-panel">
+        <div class="eyebrow danger-text">INITIALIZATION FAILED</div>
+        <h2>WEBGL2 REQUIRED</h2>
+        <p id="error-message" class="modal-copy"></p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
